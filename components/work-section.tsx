@@ -1,301 +1,411 @@
 "use client"
 
-import { motion, useInView } from "framer-motion"
-import { useRef, useState } from "react"
+import Image from "next/image"
+import { useRef, useState, useEffect } from "react"
+import {
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useReducedMotion,
+  useMotionValue,
+  type MotionValue,
+} from "framer-motion"
+import { Github, ArrowUpRight } from "lucide-react"
+import { projects, statusLabel, type Project } from "@/lib/projects"
 
-type ProjectStatus = "live" | "wip" | "soon"
+/* Viewport heights of scroll per project. Higher = slower, more deliberate. */
+const SCROLL_PER_PROJECT = 85
 
-interface Project {
-  id: string
-  title: string
-  description: string
-  tags: string[]
-  year: string
-  status: ProjectStatus
-  href: string
-  githubUrl?: string
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState<boolean | undefined>(undefined)
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)")
+    const update = () => setIsDesktop(mql.matches)
+    update()
+    mql.addEventListener("change", update)
+    return () => mql.removeEventListener("change", update)
+  }, [])
+
+  return isDesktop
 }
 
-const projects: Project[] = [
-  {
-    id: "01",
-    title: "Unidesk",
-    description: "A productivity app built for students. Task management, note-taking, and study planning — all in one clean interface.",
-    tags: ["React", "TypeScript", "Tailwind", "Supabase"],
-    year: "2024",
-    status: "live",
-    href: "https://vf-unidesk.vercel.app/",
-    githubUrl: "https://github.com/vitorianfonseca/unidesk",
-  },
-  {
-    id: "02",
-    title: "DSTools",
-    description: "A comprehensive guide and base-builder for Don't Starve Together. Helping players survive one of gaming's most brutal worlds.",
-    tags: ["Next.js", "TypeScript", "Prisma", "PostgreSQL"],
-    year: "2024",
-    status: "live",
-    href: "https://dst-tools.vercel.app/",
-    githubUrl: "https://github.com/vitorianfonseca/dstools",
-  },
-  {
-    id: "03",
-    title: "Coming Soon",
-    description: "Something new is in the works. Stay tuned.",
-    tags: [],
-    year: "2025",
-    status: "soon",
-    href: "#",
-  },
-  {
-    id: "04",
-    title: "Coming Soon",
-    description: "Another project on the horizon. More details soon.",
-    tags: [],
-    year: "2025",
-    status: "soon",
-    href: "#",
-  },
-]
-
-const statusLabel = { live: "Live", wip: "In Progress", soon: "Coming Soon" }
-
-/* ─── card ─────────────────────────────────── */
-function ProjectCard({ project, index }: { project: Project; index: number }) {
-  const isSoon = project.status === "soon"
-
+/* ── section header ─────────────────────────────── */
+function SectionHeader() {
   return (
-    <article
-      className={`relative shrink-0 flex flex-col rounded-2xl overflow-hidden w-full transition-[transform,box-shadow] duration-300 ease-[cubic-bezier(0.25,0.1,0.25,1)] ${!isSoon ? "hover:-translate-y-2 hover:shadow-[0_24px_48px_-8px_rgba(251,113,133,0.22),0_0_0_1px_rgba(45,42,38,0.06)]" : ""}`}
-      style={{
-        boxShadow: isSoon
-          ? "0 2px 12px rgba(45,42,38,0.05), 0 0 0 1px rgba(45,42,38,0.06)"
-          : "0 2px 12px rgba(45,42,38,0.08), 0 0 0 1px rgba(45,42,38,0.06)",
-        opacity: isSoon ? 0.7 : 1,
-      }}
-    >
-      {/* ── dark header ─────────────────────── */}
-      <div className="relative bg-[#2D2A26] px-7 pt-7 pb-6 overflow-hidden">
-        {/* subtle grid texture */}
-        <svg className="absolute inset-0 w-full h-full opacity-[0.04]" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <pattern id={`grid-${project.id}-${index}`} width="24" height="24" patternUnits="userSpaceOnUse">
-              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="white" strokeWidth="0.5"/>
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill={`url(#grid-${project.id}-${index})`}/>
-        </svg>
-
-        {/* ghost number */}
-        <span
-          className="absolute -bottom-3 right-5 font-serif font-bold select-none pointer-events-none"
-          style={{ fontSize: "6.5rem", lineHeight: 1, color: "#fb7185", opacity: 0.07 }}
-        >
-          {project.id}
-        </span>
-
-        {/* status row */}
-        <div className="relative flex items-center justify-between mb-5">
-          <div className="flex items-center gap-2">
-            <motion.span
-              className="w-1.5 h-1.5 rounded-full bg-rose-300"
-              animate={project.status === "live" ? { opacity: [1, 0.3, 1] } : { opacity: 0.4 }}
-              transition={{ duration: 1.6, repeat: Infinity }}
-            />
-            <span className="font-mono text-[10px] text-rose-300/70 uppercase tracking-widest">
-              {statusLabel[project.status]}
-            </span>
-          </div>
-          <span className="font-mono text-[10px] text-white/25">{project.year}</span>
-        </div>
-
-        {/* title */}
-        <h3 className="relative font-serif text-[1.6rem] font-bold text-white/90 leading-tight">
-          {isSoon ? <span className="opacity-40">???</span> : project.title}
-        </h3>
-
-        {/* rose underline */}
-        <div className="relative mt-3 h-px w-10 bg-rose-300/50 rounded-full" />
-      </div>
-
-      {/* ── light body ──────────────────────── */}
-      <div className="bg-[#FDFAF8] flex flex-col flex-1 px-7 py-6 gap-4">
-        {isSoon ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 py-4">
-            <div className="w-10 h-10 rounded-full border-2 border-dashed border-[rgba(45,42,38,0.15)] flex items-center justify-center">
-              <span className="text-[#C4BBB4] text-lg">+</span>
-            </div>
-            <p className="font-mono text-xs text-[#C4BBB4] uppercase tracking-widest">Coming Soon</p>
-          </div>
-        ) : (
-          <>
-            <p className="font-sans text-sm text-[#7A7268] leading-relaxed flex-1">
-              {project.description}
-            </p>
-
-            {/* tags */}
-            <div className="flex flex-wrap gap-1.5">
-              {project.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="font-mono text-[10px] text-[#9A928A] px-2.5 py-1 rounded-full border border-[rgba(45,42,38,0.1)] bg-white"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-
-            {/* divider + links */}
-            <div className="flex items-center gap-4 pt-3 border-t border-[rgba(45,42,38,0.07)]">
-              {project.githubUrl && (
-                <a
-                  href={project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 font-mono text-[11px] text-[#9A928A] hover:text-[#2D2A26] transition-colors"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-                  </svg>
-                  GitHub
-                </a>
-              )}
-              <a
-                href={project.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 font-mono text-[11px] text-rose-300 hover:text-rose-400 transition-colors ml-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                View Live ↗
-              </a>
-            </div>
-          </>
-        )}
-      </div>
-    </article>
-  )
-}
-
-/* ─── infinite carousel ─────────────────────── */
-// card width 400px + gap 24px = 424px per slot; 4 projects → loop every 4 * 424 = 1696px
-const CARD_WIDTH = 400
-const CARD_GAP = 24
-const LOOP_DISTANCE = projects.length * (CARD_WIDTH + CARD_GAP)
-
-function ProjectsCarousel() {
-  const looped = [...projects, ...projects]
-  const [paused, setPaused] = useState(false)
-
-  return (
-    <div className="relative overflow-hidden w-full group/carousel">
-      <div
-        className="flex animate-carousel"
-        style={{
-          gap: CARD_GAP,
-          width: "max-content",
-          animationPlayState: paused ? "paused" : "running",
-        }}
+    <div className="max-w-7xl mx-auto px-6 md:px-12 pt-24 pb-12">
+      <motion.p
+        initial={{ opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-80px" }}
+        className="font-mono text-xs text-ink-soft uppercase tracking-widest"
       >
-        {looped.map((project, i) => (
-          <div
-            key={`${project.id}-${i}`}
-            style={{ width: 400, flexShrink: 0 }}
-            onMouseEnter={() => setPaused(true)}
-            onMouseLeave={() => setPaused(false)}
-          >
-            <ProjectCard project={project} index={i} />
-          </div>
-        ))}
-      </div>
+        Selected Work
+      </motion.p>
 
-      {/* Pause hint */}
+      <motion.h2
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-80px" }}
+        transition={{ delay: 0.06 }}
+        className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-ink mt-3"
+      >
+        Things I&apos;ve built
+      </motion.h2>
+
       <motion.div
-        className="absolute bottom-3 right-6 flex items-center gap-1.5 pointer-events-none"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: paused ? 1 : 0 }}
-        transition={{ duration: 0.2 }}
-      >
-        <span className="w-1 h-3 rounded-full bg-[#9A928A]/50 inline-block" />
-        <span className="w-1 h-3 rounded-full bg-[#9A928A]/50 inline-block" />
-        <span className="font-mono text-[10px] text-[#9A928A]/60 uppercase tracking-widest ml-1">paused</span>
-      </motion.div>
+        initial={{ width: 0 }}
+        whileInView={{ width: 80 }}
+        viewport={{ once: true }}
+        transition={{ duration: 0.7, delay: 0.15 }}
+        className="h-1 rounded-full mt-4"
+        style={{ background: "linear-gradient(90deg, rgba(251,113,133,0.6), rgba(252,231,239,0.4))" }}
+      />
     </div>
   )
 }
 
-/* ─── section ───────────────────────────────── */
-export function WorkSection() {
-  const ref = useRef(null)
-  const isInView = useInView(ref, { once: true, margin: "-100px" })
+/* ── the screenshot, in a frame that reacts to the cursor ── */
+function ProjectShot({
+  project,
+  index,
+  progress,
+  count,
+}: {
+  project: Project
+  index: number
+  progress: MotionValue<number>
+  count: number
+}) {
+  const step = 1 / count
+  const start = index * step
+  const end = start + step
+
+  // Crossfade bands. Each project holds the middle of its band and
+  // hands over at the edges, so two shots are never both solid.
+  const opacity = useTransform(
+    progress,
+    [start - step * 0.28, start + step * 0.16, end - step * 0.16, end + step * 0.1],
+    [0, 1, 1, 0],
+  )
+  const y = useTransform(
+    progress,
+    [start - step * 0.28, start + step * 0.16, end - step * 0.16, end + step * 0.1],
+    [48, 0, 0, -48],
+  )
+  const scale = useTransform(
+    progress,
+    [start - step * 0.28, start + step * 0.16, end - step * 0.16, end + step * 0.1],
+    [0.94, 1, 1, 0.97],
+  )
+  // Slow drift of the image inside its frame while the project is on screen.
+  const innerY = useTransform(progress, [start, end], ["-2%", "2%"])
 
   return (
-    <section className="py-24 px-6 md:px-12 bg-transparent relative overflow-hidden">
+    <motion.div
+      style={{ opacity, y, scale }}
+      className="absolute inset-0 flex items-center justify-center pointer-events-none"
+    >
+      <div className="relative w-full" style={{ perspective: 1400 }}>
+        {/* accent glow */}
+        <div
+          aria-hidden
+          className="absolute -inset-10 rounded-[2rem] blur-3xl opacity-40"
+          style={{ background: `radial-gradient(60% 60% at 50% 45%, ${project.accent}33, transparent 70%)` }}
+        />
 
-      <div className="max-w-6xl mx-auto" ref={ref}>
-        {/* Header */}
-        <motion.div
-          className="mb-14"
-          initial={{ opacity: 0, y: 30 }}
-          animate={isInView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.7 }}
+        <div
+          className="relative rounded-xl overflow-hidden border border-hairline-strong bg-cream"
+          style={{
+            boxShadow: "0 30px 80px -20px rgba(45,42,38,0.28), 0 8px 24px -12px rgba(45,42,38,0.18)",
+          }}
         >
-          <motion.span
-            className="font-mono text-xs text-[#9A928A] uppercase tracking-widest"
-            initial={{ opacity: 0, x: -16 }}
-            animate={isInView ? { opacity: 1, x: 0 } : {}}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            Selected Work
-          </motion.span>
-          <motion.h2
-            className="font-serif text-4xl md:text-5xl font-bold text-[#2D2A26] mt-3 whitespace-nowrap"
-            initial={{ opacity: 0, y: 16 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.6, delay: 0.3 }}
-          >
-            Recent Projects
-          </motion.h2>
-          <div className="flex items-center gap-6 mt-4">
-            <motion.div
-              className="h-1 bg-linear-to-r from-rose-300/60 to-pink-200/40 rounded-full"
-              initial={{ width: 0 }}
-              animate={isInView ? { width: 80 } : {}}
-              transition={{ duration: 0.8, delay: 0.5 }}
-            />
-            <motion.a
-              href="https://github.com/vitorianfonseca"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 font-mono text-xs text-[#9A928A] border border-[rgba(45,42,38,0.12)] px-4 py-2 rounded-full hover:text-[#2D2A26] hover:border-[rgba(45,42,38,0.3)] transition-colors"
-              initial={{ opacity: 0 }}
-              animate={isInView ? { opacity: 1 } : {}}
-              transition={{ duration: 0.5, delay: 0.6 }}
-              whileHover={{ y: -2 }}
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
-              </svg>
-              More on GitHub ↗
-            </motion.a>
+          {/* browser chrome — sells it as a real product */}
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-hairline bg-cream-warm">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#FB7185" }} />
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#F5B8C8" }} />
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: "#C4BEB8" }} />
+            <span className="ml-3 font-mono text-[10px] text-ink-soft truncate">
+              {project.href?.replace(/^https?:\/\//, "") ?? project.title.toLowerCase()}
+            </span>
           </div>
-        </motion.div>
-      </div>
 
-      {/* Cards — desktop: infinite carousel / mobile: horizontal scroll */}
-      <div className="hidden md:block w-full">
-        <ProjectsCarousel />
-      </div>
-
-      <div className="md:hidden w-full overflow-x-auto pb-4" style={{ scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" }}>
-        <div className="flex gap-4 px-6" style={{ width: "max-content" }}>
-          {projects.map((project, i) => (
-            <div key={project.id} style={{ scrollSnapAlign: "start", width: "85vw", maxWidth: 340 }}>
-              <ProjectCard project={project} index={i} />
-            </div>
-          ))}
+          <div className="relative aspect-[16/10] overflow-hidden">
+            <motion.div style={{ y: innerY }} className="absolute inset-[-3%]">
+              <Image
+                src={project.image}
+                alt={`${project.title} — screenshot`}
+                fill
+                sizes="(min-width: 1024px) 55vw, 100vw"
+                className="object-cover object-top"
+                priority={index === 0}
+              />
+            </motion.div>
+          </div>
         </div>
       </div>
-    </section>
+    </motion.div>
+  )
+}
+
+/* ── the copy beside it ─────────────────────────── */
+function ProjectCopy({
+  project,
+  index,
+  progress,
+  count,
+}: {
+  project: Project
+  index: number
+  progress: MotionValue<number>
+  count: number
+}) {
+  const step = 1 / count
+  const start = index * step
+  const end = start + step
+
+  const opacity = useTransform(
+    progress,
+    [start - step * 0.25, start + step * 0.14, end - step * 0.14, end + step * 0.08],
+    [0, 1, 1, 0],
+  )
+  const y = useTransform(
+    progress,
+    [start - step * 0.25, start + step * 0.14, end - step * 0.14, end + step * 0.08],
+    [32, 0, 0, -32],
+  )
+
+  return (
+    <motion.div style={{ opacity, y }} className="absolute inset-0 flex flex-col justify-center">
+      <div className="flex items-center gap-3">
+        <span
+          className="w-1.5 h-1.5 rounded-full"
+          style={{ background: project.status === "live" ? project.accent : "#C4BEB8" }}
+        />
+        <span className="font-mono text-[10px] uppercase tracking-widest text-ink-soft">
+          {statusLabel[project.status]}
+        </span>
+        <span className="font-mono text-[10px] text-ink-soft/50">{project.year}</span>
+      </div>
+
+      <p className="font-mono text-xs uppercase tracking-widest mt-6" style={{ color: project.accentInk }}>
+        {project.kicker}
+      </p>
+
+      <h3 className="font-serif text-4xl xl:text-5xl font-bold text-ink mt-2 leading-tight">
+        {project.title}
+      </h3>
+
+      <p className="font-sans text-base text-ink-soft leading-relaxed mt-5 max-w-md">
+        {project.description}
+      </p>
+
+      {/* The part most portfolios leave out. */}
+      <div className="mt-6 pl-4 border-l-2 max-w-md" style={{ borderColor: `${project.accent}66` }}>
+        <p className="font-mono text-[10px] uppercase tracking-widest text-ink-soft/70">
+          The hard part
+        </p>
+        <p className="font-sans text-sm text-ink/80 leading-relaxed mt-2">{project.challenge}</p>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mt-7">
+        {project.tags.map((tag) => (
+          <span
+            key={tag}
+            className="font-mono text-[11px] px-2.5 py-1 rounded-full border border-hairline-strong text-ink-soft"
+          >
+            {tag}
+          </span>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-6 mt-8 pointer-events-auto">
+        {project.href && (
+          <a
+            href={project.href}
+            target="_blank"
+            rel="noreferrer"
+            className="group inline-flex items-center gap-2 font-mono text-sm text-ink"
+          >
+            <span className="border-b border-ink/30 group-hover:border-ink transition-colors pb-0.5">
+              View live
+            </span>
+            <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </a>
+        )}
+        <a
+          href={project.githubUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 font-mono text-sm text-ink-soft hover:text-ink transition-colors"
+        >
+          <Github className="w-4 h-4" />
+          Source
+        </a>
+      </div>
+    </motion.div>
+  )
+}
+
+/* ── pinned experience (desktop, motion allowed) ─── */
+function PinnedWork() {
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end end"],
+  })
+
+  // Without the spring the whole thing feels like a slideshow with no weight.
+  const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 32, mass: 0.35 })
+  const count = projects.length
+  const railScale = useTransform(progress, [0, 1], [0, 1])
+
+  const [active, setActive] = useState(0)
+  useEffect(() => {
+    return progress.on("change", (v) => {
+      const i = Math.min(count - 1, Math.max(0, Math.floor(v * count)))
+      setActive(i)
+    })
+  }, [progress, count])
+
+  return (
+    <div ref={sectionRef} className="relative" style={{ height: `${count * SCROLL_PER_PROJECT}vh` }}>
+      <div className="sticky top-0 h-screen flex items-center overflow-hidden">
+        <div className="w-full max-w-7xl mx-auto px-6 md:px-12">
+          <div className="grid grid-cols-[auto_1fr_1.15fr] gap-10 xl:gap-16 items-center">
+
+            {/* index rail */}
+            <div className="relative flex flex-col gap-4 pr-2">
+              <div className="absolute left-[3px] top-0 bottom-0 w-px bg-hairline-strong" />
+              <motion.div
+                className="absolute left-[2px] top-0 w-[3px] rounded-full origin-top"
+                style={{
+                  height: "100%",
+                  scaleY: railScale,
+                  background: "linear-gradient(180deg, #FB7185, #C4B5FD)",
+                }}
+              />
+              {projects.map((p, i) => (
+                <div key={p.id} className="relative pl-6">
+                  <span
+                    className={`font-mono text-xs tabular-nums transition-all duration-300 ${
+                      i === active ? "text-ink" : "text-ink-soft/40"
+                    }`}
+                  >
+                    {p.id}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* copy */}
+            <div className="relative h-[560px] pointer-events-none">
+              {projects.map((p, i) => (
+                <ProjectCopy key={p.id} project={p} index={i} progress={progress} count={count} />
+              ))}
+            </div>
+
+            {/* shot */}
+            <div className="relative h-[560px]">
+              {projects.map((p, i) => (
+                <ProjectShot key={p.id} project={p} index={i} progress={progress} count={count} />
+              ))}
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ── plain list (mobile, or reduced motion) ─────── */
+function WorkList() {
+  return (
+    <div className="max-w-7xl mx-auto px-6 md:px-12 pb-24 space-y-16">
+      {projects.map((project) => (
+        <article key={project.id} className="group">
+          <div className="relative rounded-xl overflow-hidden border border-hairline-strong bg-cream shadow-lg">
+            <div className="relative aspect-[16/10]">
+              <Image
+                src={project.image}
+                alt={`${project.title} — screenshot`}
+                fill
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                className="object-cover object-top"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 mt-6">
+            <span
+              className="w-1.5 h-1.5 rounded-full"
+              style={{ background: project.status === "live" ? project.accent : "#C4BEB8" }}
+            />
+            <span className="font-mono text-[10px] uppercase tracking-widest text-ink-soft">
+              {statusLabel[project.status]}
+            </span>
+            <span className="font-mono text-[10px] text-ink-soft/50">{project.year}</span>
+          </div>
+
+          <p className="font-mono text-xs uppercase tracking-widest mt-3" style={{ color: project.accentInk }}>
+            {project.kicker}
+          </p>
+          <h3 className="font-serif text-3xl font-bold text-ink mt-1">{project.title}</h3>
+          <p className="font-sans text-base text-ink-soft leading-relaxed mt-3">{project.description}</p>
+
+          <div className="mt-5 pl-4 border-l-2" style={{ borderColor: `${project.accent}66` }}>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-ink-soft/70">The hard part</p>
+            <p className="font-sans text-sm text-ink/80 leading-relaxed mt-1.5">{project.challenge}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mt-5">
+            {project.tags.map((tag) => (
+              <span
+                key={tag}
+                className="font-mono text-[11px] px-2.5 py-1 rounded-full border border-hairline-strong text-ink-soft"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-6 mt-6">
+            {project.href && (
+              <a
+                href={project.href}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 font-mono text-sm text-ink border-b border-ink/30 pb-0.5"
+              >
+                View live <ArrowUpRight className="w-4 h-4" />
+              </a>
+            )}
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 font-mono text-sm text-ink-soft"
+            >
+              <Github className="w-4 h-4" /> Source
+            </a>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+export function WorkSection() {
+  const reduced = useReducedMotion()
+  const isDesktop = useIsDesktop()
+
+  return (
+    <div className="relative bg-cream">
+      <SectionHeader />
+      {/* undefined on first paint — render the safe version until we know */}
+      {isDesktop && !reduced ? <PinnedWork /> : <WorkList />}
+    </div>
   )
 }

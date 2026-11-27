@@ -73,6 +73,22 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* ── Palette ───────────────────────────────────────
+   The colours that were hardcoded across 31 places.
+   Same values, now in one.                          */
+@theme {
+  --color-cream: #FDF8F5;
+  --color-cream-warm: #FAF8F4;
+  --color-ink: #2D2A26;
+  --color-ink-deep: #1A1714;
+  --color-ink-soft: #9A928A;
+  --color-rose: #FB7185;
+  --color-blush: #FCE7EF;
+  --color-lavender: #C4B5FD;
+  --color-hairline: rgba(45, 42, 38, 0.06);
+  --color-hairline-strong: rgba(45, 42, 38, 0.12);
+}
+
 @theme inline {
   --font-sans: var(--font-sans), 'Syne', sans-serif;
   --font-serif: var(--font-serif), 'Playfair Display', serif;
@@ -167,9 +183,67 @@
   transform-origin: top left;
 }
 
-/* Smooth scrolling - using auto for faster navigation */
-@media (prefers-reduced-motion: no-preference) {
+/* ── Scroll ────────────────────────────────────────
+   Lenis owns smooth scrolling. Native scroll-behavior
+   has to stay 'auto' or the two fight each other and
+   the result stutters.                               */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* ── Accessibility ─────────────────────────────────
+   Ask for less motion, get less motion. Not optional:
+   parallax and smooth scroll cause real vestibular
+   discomfort for some people.                        */
+@media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-marquee,
+  .animate-carousel {
+    animation: none !important;
+  }
+}
+
+/* ── Background mesh drift ─────────────────────────
+   Transform-only so these stay on the compositor and
+   never touch the main thread.                      */
+@keyframes drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33%      { transform: translate3d(9vw, 6vh, 0) scale(1.12); }
+  66%      { transform: translate3d(-5vw, 10vh, 0) scale(0.94); }
+}
+
+@keyframes drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  40%      { transform: translate3d(-11vw, 7vh, 0) scale(1.08); }
+  75%      { transform: translate3d(6vw, -6vh, 0) scale(0.92); }
+}
+
+@keyframes drift-c {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(7vw, -9vh, 0) scale(1.15); }
 }

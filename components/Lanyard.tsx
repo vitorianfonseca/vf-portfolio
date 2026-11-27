@@ -181,11 +181,14 @@ function Band({ maxSpeed = 50, minSpeed = 0, isMobile = false, bandColor = "#fb7
   }, [bandColor])
 
   const [curve] = useState(
+    // Distinct starting points on purpose. Four Vector3() all sitting at the
+    // origin make every segment length zero, and the curve divides by those
+    // lengths — the whole band comes out NaN and silently renders nothing.
     () => new THREE.CatmullRomCurve3([
-      new THREE.Vector3(),
-      new THREE.Vector3(),
-      new THREE.Vector3(),
-      new THREE.Vector3(),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.5, 0, 0),
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(1.5, 0, 0),
     ])
   )
   const [dragged, drag] = useState<false | THREE.Vector3>(false)
@@ -226,14 +229,23 @@ function Band({ maxSpeed = 50, minSpeed = 0, isMobile = false, bandColor = "#fb7
       curve.points[1].copy(j2.current.lerped)
       curve.points[2].copy(j1.current.lerped)
       curve.points[3].copy(fixed.current.translation())
-      band.current.geometry.setPoints(curve.getPoints(isMobile ? 16 : 32))
+
+      // One NaN from the solver poisons the geometry permanently, so refuse
+      // to feed it anything non-finite.
+      const pts = curve.getPoints(isMobile ? 16 : 32)
+      if (band.current && pts.every((v) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z))) {
+        band.current.geometry.setPoints(pts)
+      }
       ang.copy(card.current.angvel())
       rot.copy(card.current.rotation())
       card.current.setAngvel({ x: ang.x, y: ang.y - rot.y * 0.25, z: ang.z })
     }
   })
 
-  curve.curveType = "chordal"
+  // 'centripetal' over 'chordal': chordal weights by raw segment length, so
+  // it blows up the moment two control points meet. Centripetal is the
+  // standard safe choice and also avoids cusps when the band folds.
+  curve.curveType = "centripetal"
 
   return (
     <>

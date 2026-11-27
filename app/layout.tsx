@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Playfair_Display, DM_Sans, DM_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
+import { SmoothScroll } from '@/components/smooth-scroll'
 import './globals.css'
 
 const playfair = Playfair_Display({ 
@@ -24,6 +25,9 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
+  // Without this, Next can't turn the relative og:image path into an absolute
+  // URL, and link previews on LinkedIn/X silently fall back to nothing.
+  metadataBase: new URL('https://vitoriafonseca.dev'),
   title: 'Vitória Fonseca | Computer Engineering Student & Developer',
   description: 'Portfolio of Vitória Fonseca - Computer Engineering student at IPLeiria, building products that are technically solid and genuinely beautiful to use.',
   openGraph: {
@@ -73,7 +77,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${playfair.variable} ${dmSans.variable} ${dmMono.variable}`}>
       <body className="font-sans antialiased">
-        {children}
+        <SmoothScroll>{children}</SmoothScroll>
         <Analytics />
       </body>
     </html>

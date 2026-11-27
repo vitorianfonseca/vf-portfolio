@@ -4,8 +4,8 @@ import { motion, useInView } from "framer-motion"
 import { useRef, useState, useEffect } from "react"
 import dynamic from "next/dynamic"
 
-const AboutObject = dynamic(
-  () => import("./about-object").then((m) => m.AboutObject),
+const Lanyard = dynamic(
+  () => import("./Lanyard").then((m) => m.default),
   { ssr: false }
 )
 
@@ -183,15 +183,20 @@ export function AboutSection() {
             transition={{ duration: 0.8, delay: 0.2 }}
             className="flex flex-col mt-8 min-h-full"
           >
-            {/* Circuit sphere */}
+            {/* The badge. Physics-driven and draggable — grab it and it
+                swings. Costs nothing to discover and is the one thing on
+                the page people actually play with. */}
             <motion.div
-              className="relative mb-2 hidden lg:block -mt-16"
-              style={{ height: "420px" }}
+              className="relative mb-2 hidden lg:block -mt-4 cursor-grab active:cursor-grabbing"
+              style={{ height: "520px" }}
               initial={{ opacity: 0 }}
               animate={isInView ? { opacity: 1 } : {}}
               transition={{ duration: 0.8, delay: 0.4 }}
             >
-              {canRender3D && <AboutObject />}
+              {canRender3D && <Lanyard position={[0, 0, 18]} gravity={[0, -40, 0]} fov={20} />}
+              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-[10px] uppercase tracking-widest text-[#FDF8F5]/25 pointer-events-none">
+                drag me
+              </span>
             </motion.div>
 
             {/* Status card */}

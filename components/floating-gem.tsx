@@ -2,6 +2,7 @@
 
 import { useRef, useMemo } from "react"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
+import { useReducedMotion, type MotionValue } from "framer-motion"
 import * as THREE from "three"
 
 /* ─── Morphing liquid-metal sphere ──────────────────────── */
@@ -194,17 +195,24 @@ function SparkleRing() {
 }
 
 /* ─── Scene ──────────────────────────────────────────────── */
-function Scene() {
+function Scene({ scroll }: { scroll?: MotionValue<number> }) {
   const groupRef = useRef<THREE.Group>(null)
   const { pointer } = useThree()
 
   useFrame((s) => {
     if (!groupRef.current) return
     const t = s.clock.elapsedTime
-    groupRef.current.rotation.y  = t * 0.045
-    groupRef.current.rotation.x += (pointer.y * 0.22 - groupRef.current.rotation.x) * 0.04
+
+    // Reading the MotionValue inside useFrame keeps the scroll link on the
+    // render loop instead of triggering a React re-render per frame.
+    const p = scroll?.get() ?? 0
+
+    groupRef.current.rotation.y  = t * 0.045 + p * Math.PI * 0.9
+    groupRef.current.rotation.x += (pointer.y * 0.22 + p * 0.5 - groupRef.current.rotation.x) * 0.04
     groupRef.current.rotation.z += (pointer.x * 0.06 - groupRef.current.rotation.z) * 0.03
-    groupRef.current.position.y  = Math.sin(t * 0.40) * 0.08
+    groupRef.current.position.y  = Math.sin(t * 0.40) * 0.08 - p * 0.4
+    // The scroll zoom, applied to the object rather than to the canvas box.
+    groupRef.current.scale.setScalar(1 + p * 0.18)
   })
 
   return (
@@ -219,7 +227,30 @@ function Scene() {
 }
 
 /* ─── Canvas ─────────────────────────────────────────────── */
-export function FloatingGem() {
+export function FloatingGem({ scroll }: { scroll?: MotionValue<number> }) {
+  const reduced = useReducedMotion()
+
+  // No WebGL for people who asked for less motion — they get the shape,
+  // not the loop.
+  if (reduced) {
+    return (
+      <div
+        className="w-full h-full flex items-center justify-center"
+        aria-hidden
+      >
+        <div
+          className="w-[320px] h-[320px] rounded-full"
+          style={{
+            background:
+              "radial-gradient(circle at 38% 32%, #FFF0F4 0%, #F5B8C8 38%, #FB7185 72%, #C4B5FD 100%)",
+            filter: "blur(2px)",
+            opacity: 0.85,
+          }}
+        />
+      </div>
+    )
+  }
+
   return (
     <Canvas
       camera={{ position: [-0.6, 0, 4.8], fov: 42 }}
@@ -232,14 +263,16 @@ export function FloatingGem() {
       }}
       style={{ width: "100%", height: "100%", background: "transparent" }}
     >
-      <color attach="background" args={["#FDF8F5"]} />
+      {/* No background colour: gl.alpha is on, so the canvas stays
+          transparent and the page shows through. Painting it cream drew a
+          visible rectangle over the animated background. */}
       <ambientLight intensity={0.08} />
       <pointLight position={[ 5,  5,  3]} color="#ffffff"  intensity={200} />
       <pointLight position={[-5,  1, -3]} color="#c4b5fd"  intensity={90}  />
       <pointLight position={[ 0, -5,  3]} color="#fb7185"  intensity={80}  />
       <pointLight position={[ 2,  4, -4]} color="#fce7ef"  intensity={65}  />
       <pointLight position={[-3, -3, -3]} color="#ffffff"  intensity={55}  />
-      <Scene />
+      <Scene scroll={scroll} />
     </Canvas>
   )
 }

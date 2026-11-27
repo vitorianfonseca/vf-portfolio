@@ -9,60 +9,68 @@ import { AboutSection } from "@/components/about-section"
 import { StackSection } from "@/components/stack-section"
 import { Footer } from "@/components/footer"
 import { AnimatedBackground } from "@/components/animated-background"
+import { useScrollTo } from "@/components/smooth-scroll"
+import { MagneticCursor } from "@/components/magnetic-cursor"
 
 export default function Home() {
   const [activeSection, setActiveSection] = useState<string>("home")
+  const scrollTo = useScrollTo()
 
   useEffect(() => {
-    const handleScroll = () => {
-      const sections = ["home", "work", "about", "contact"]
-      const scrollPosition = window.scrollY + 100
+    const sections = ["home", "work", "about", "stack", "contact"]
+
+    // rAF-throttled: the scroll event fires far more often than we can paint,
+    // and with Lenis driving it that difference gets a lot wider.
+    let ticking = false
+
+    const read = () => {
+      ticking = false
+      const probe = window.scrollY + window.innerHeight * 0.35
 
       for (const section of sections) {
         const element = document.getElementById(section)
-        if (element) {
-          const offsetTop = element.offsetTop
-          const offsetHeight = element.offsetHeight
-
-          if (scrollPosition >= offsetTop && scrollPosition < offsetTop + offsetHeight) {
-            setActiveSection(section)
-            break
-          }
+        if (!element) continue
+        const top = element.offsetTop
+        if (probe >= top && probe < top + element.offsetHeight) {
+          setActiveSection(section === "stack" ? "about" : section)
+          break
         }
       }
     }
 
-    window.addEventListener("scroll", handleScroll)
-    return () => window.removeEventListener("scroll", handleScroll)
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(read)
+    }
+
+    read()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
-  const scrollToSection = (sectionId: string) => {
-    const element = document.getElementById(sectionId)
-    if (element) {
-      const top = element.offsetTop - 80
-      window.scrollTo({ top, behavior: "smooth" })
-    }
-  }
-
   return (
-    <main className="relative min-h-screen bg-[#FDF8F5] scroll-smooth">
+    <main className="relative min-h-screen bg-cream">
       <AnimatedBackground />
-      <Navbar activeSection={activeSection} onNavigate={scrollToSection} />
+      <MagneticCursor />
+      <Navbar activeSection={activeSection} onNavigate={scrollTo} />
       <div className="relative z-10">
-      <section id="home">
-        <Hero />
-      </section>
-      <Marquee />
-      <section id="work">
-        <WorkSection />
-      </section>
-      <section id="about">
-        <AboutSection />
-      </section>
-      <section id="stack"><StackSection /></section>
-      <section id="contact">
-        <Footer />
-      </section>
+        <section id="home">
+          <Hero />
+        </section>
+        <Marquee />
+        <section id="work">
+          <WorkSection />
+        </section>
+        <section id="about">
+          <AboutSection />
+        </section>
+        <section id="stack">
+          <StackSection />
+        </section>
+        <section id="contact">
+          <Footer />
+        </section>
       </div>
     </main>
   )
